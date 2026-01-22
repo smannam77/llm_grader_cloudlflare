@@ -100,3 +100,8 @@ npm run deploy
 - **Framework**: Hono
 - **State**: Durable Objects + Workers KV
 - **Frontend**: Vanilla HTML/CSS/JS
+
+
+## Other Notes
+
+-Based on https://github.com/smannam77/chem169_llm_grader
