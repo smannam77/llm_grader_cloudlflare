@@ -1,0 +1,26 @@
+name = "ai-grader"
+main = "src/index.ts"
+compatibility_date = "2024-05-12"
+
+# Enable Workers AI
+[ai]
+binding = "AI"
+
+# Durable Objects for session state
+[[durable_objects.bindings]]
+name = "GRADING_SESSION"
+class_name = "GradingSession"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["GradingSession"]
+
+# KV for storing grading history (optional persistence)
+[[kv_namespaces]]
+binding = "GRADING_HISTORY"
+id = "your-kv-namespace-id"
+preview_id = "your-preview-kv-namespace-id"
+
+# Static assets for the chat UI
+[site]
+bucket = "./public"

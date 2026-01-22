@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Code Grader</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      color: #e4e4e7;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      text-align: center;
+      padding: 20px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 2rem;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #9ca3af;
+      font-size: 0.95rem;
+    }
+
+    .chat-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: rgba(255,255,255,0.02);
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+      overflow: hidden;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 14px 18px;
+      border-radius: 16px;
+      line-height: 1.5;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.assistant {
+      align-self: flex-start;
+      background: rgba(255,255,255,0.08);
+      border-bottom-left-radius: 4px;
+    }
+
+    .message pre {
+      background: rgba(0,0,0,0.3);
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+
+    .message code {
+      font-family: 'Fira Code', 'SF Mono', monospace;
+    }
+
+    .grade-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      margin-top: 10px;
+    }
+
+    .grade-badge.excellent {
+      background: #22c55e;
+      color: #fff;
+    }
+
+    .grade-badge.ok {
+      background: #eab308;
+      color: #000;
+    }
+
+    .grade-badge.needs_work {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .input-area {
+      padding: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      background: rgba(0,0,0,0.2);
+    }
+
+    .input-wrapper {
+      display: flex;
+      gap: 12px;
+    }
+
+    textarea {
+      flex: 1;
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      color: #e4e4e7;
+      font-size: 1rem;
+      resize: none;
+      font-family: inherit;
+      min-height: 80px;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: #6366f1;
+    }
+
+    textarea::placeholder {
+      color: #6b7280;
+    }
+
+    button {
+      padding: 14px 28px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, opacity 0.2s;
+      align-self: flex-end;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .loading {
+      display: flex;
+      gap: 6px;
+      padding: 20px;
+    }
+
+    .loading span {
+      width: 10px;
+      height: 10px;
+      background: #6366f1;
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out;
+    }
+
+    .loading span:nth-child(1) { animation-delay: -0.32s; }
+    .loading span:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+
+    .stats {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin-top: 16px;
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px;
+    }
+
+    .stat {
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+
+    .welcome {
+      text-align: center;
+      padding: 40px;
+      color: #9ca3af;
+    }
+
+    .welcome h2 {
+      color: #e4e4e7;
+      margin-bottom: 16px;
+    }
+
+    .examples {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .example-btn {
+      padding: 8px 16px;
+      background: rgba(99, 102, 241, 0.2);
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      border-radius: 20px;
+      font-size: 0.9rem;
+    }
+
+    .example-btn:hover {
+      background: rgba(99, 102, 241, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>AI Code Grader</h1>
+      <p class="subtitle">Powered by Cloudflare Workers AI + Llama 3.3</p>
+    </header>
+
+    <div class="chat-container">
+      <div class="messages" id="messages">
+        <div class="welcome">
+          <h2>Welcome to AI Code Grader</h2>
+          <p>Paste your code and get instant feedback with ratings and suggestions.</p>
+          <div class="examples">
+            <button class="example-btn" onclick="useExample('python')">Python Example</button>
+            <button class="example-btn" onclick="useExample('javascript')">JavaScript Example</button>
+            <button class="example-btn" onclick="useExample('review')">Ask for Review</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="input-area">
+        <div class="input-wrapper">
+          <textarea
+            id="input"
+            placeholder="Paste your code here or ask a question..."
+            onkeydown="handleKeyDown(event)"
+          ></textarea>
+          <button id="sendBtn" onclick="sendMessage()">Grade</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <script>
+    let sessionId = localStorage.getItem('graderSessionId') || null;
+    let isLoading = false;
+
+    // Load stats on page load
+    loadStats();
+
+    async function sendMessage() {
+      const input = document.getElementById('input');
+      const message = input.value.trim();
+
+      if (!message || isLoading) return;
+
+      isLoading = true;
+      document.getElementById('sendBtn').disabled = true;
+
+      // Clear welcome message
+      const welcome = document.querySelector('.welcome');
+      if (welcome) welcome.remove();
+
+      // Add user message
+      addMessage(message, 'user');
+      input.value = '';
+
+      // Show loading
+      const loadingEl = document.createElement('div');
+      loadingEl.className = 'loading';
+      loadingEl.innerHTML = '<span></span><span></span><span></span>';
+      document.getElementById('messages').appendChild(loadingEl);
+      scrollToBottom();
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message, sessionId })
+        });
+
+        const data = await res.json();
+
+        // Store session ID
+        if (data.sessionId) {
+          sessionId = data.sessionId;
+          localStorage.setItem('graderSessionId', sessionId);
+        }
+
+        // Remove loading
+        loadingEl.remove();
+
+        // Add assistant response
+        addMessage(data.response, 'assistant', data.gradeResult);
+
+        // Refresh stats if we got a grade
+        if (data.gradeResult) {
+          loadStats();
+        }
+
+      } catch (error) {
+        loadingEl.remove();
+        addMessage('Sorry, something went wrong. Please try again.', 'assistant');
+      }
+
+      isLoading = false;
+      document.getElementById('sendBtn').disabled = false;
+    }
+
+    function addMessage(content, role, gradeResult = null) {
+      const messagesEl = document.getElementById('messages');
+      const messageEl = document.createElement('div');
+      messageEl.className = `message ${role}`;
+
+      // Format content (handle code blocks)
+      let formattedContent = content
+        .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+      messageEl.innerHTML = formattedContent;
+
+      // Add grade badge if present
+      if (gradeResult && gradeResult.rating) {
+        const badge = document.createElement('div');
+        badge.className = `grade-badge ${gradeResult.rating.toLowerCase()}`;
+        badge.textContent = gradeResult.rating;
+        messageEl.appendChild(badge);
+      }
+
+      messagesEl.appendChild(messageEl);
+      scrollToBottom();
+    }
+
+    function scrollToBottom() {
+      const messages = document.getElementById('messages');
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        sendMessage();
+      }
+    }
+
+    async function loadStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const stats = await res.json();
+
+        document.getElementById('stats').innerHTML = `
+          <div class="stat">
+            <div class="stat-value">${stats.total}</div>
+            <div class="stat-label">Total Grades</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" style="color: #22c55e">${stats.ratings.EXCELLENT}</div>
+            <div class="stat-label">Excellent</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" style="color: #eab308">${stats.ratings.OK}</div>
+            <div class="stat-label">OK</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" style="color: #ef4444">${stats.ratings.NEEDS_WORK}</div>
+            <div class="stat-label">Needs Work</div>
+          </div>
+        `;
+      } catch (e) {
+        // Stats unavailable
+      }
+    }
+
+    function useExample(type) {
+      const input = document.getElementById('input');
+
+      const examples = {
+        python: `Please grade this Python function:
+
+\`\`\`python
+def fibonacci(n):
+    if n <= 1:
+        return n
+    return fibonacci(n-1) + fibonacci(n-2)
+\`\`\``,
+        javascript: `Grade my JavaScript code:
+
+\`\`\`javascript
+const fetchData = async (url) => {
+  const response = await fetch(url);
+  return response.json();
+}
+\`\`\``,
+        review: `Can you review this code and suggest improvements?
+
+\`\`\`python
+def process_data(data):
+    result = []
+    for i in range(len(data)):
+        if data[i] > 0:
+            result.append(data[i] * 2)
+    return result
+\`\`\``
+      };
+
+      input.value = examples[type];
+      input.focus();
+    }
+  </script>
+</body>
+</html>
